@@ -138,7 +138,11 @@ class TempApiEcowittLocal(SensorBase):
     @staticmethod
     def _index_items(items):
         indexed = {}
-        for item in items or ():
+        if not isinstance(items, (list, tuple)):
+            return indexed
+        for item in items:
+            if not isinstance(item, dict):
+                continue
             item_id = item.get('id')
             if item_id is not None:
                 indexed[str(item_id).lower()] = item
@@ -187,6 +191,9 @@ class TempApiEcowittLocal(SensorBase):
         except json.JSONDecodeError as e:
             raise SensorReadException(str(e)) from e
 
+        if not isinstance(r_data, dict):
+            raise SensorReadException('Ecowitt Local API returned invalid JSON object')
+
         common = self._index_items(r_data.get('common_list'))
         rain_items = self._index_items(r_data.get('rain'))
         piezo_items = self._index_items(r_data.get('piezoRain'))
@@ -205,8 +212,8 @@ class TempApiEcowittLocal(SensorBase):
 
         # Pressure may live in wh25 or in common_list (0x09 rel / 0x08 abs)
         pressure_val, pressure_unit = (None, '')
-        wh25_list = r_data.get('wh25') or ()
-        if wh25_list:
+        wh25_list = r_data.get('wh25')
+        if isinstance(wh25_list, (list, tuple)) and wh25_list and isinstance(wh25_list[0], dict):
             wh25 = wh25_list[0]
             pressure_val, pressure_unit = self._parse_val_unit(
                 wh25.get('rel') or wh25.get('abs'),
